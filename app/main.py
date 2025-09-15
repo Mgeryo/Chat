@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.config import settings
 
+
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
@@ -13,6 +14,7 @@ from contextlib import asynccontextmanager
 from app.pages.router import router as router_pages
 from app.chat.router import router as router_chat
 from app.users.router import router as router_users
+from app.tasks.rabbit import router as router_rabbit
 
 # настраиваем redis
 @asynccontextmanager
@@ -25,15 +27,16 @@ async def lifespan(app: FastAPI):
     )
     FastAPICache.init(RedisBackend(redis), prefix="cache")
     yield
-    # при выключении
     
 # создаем приложение fastapi
 app = FastAPI(lifespan=lifespan)
+
 
 # добавляем роутеры
 app.include_router(router_pages)
 app.include_router(router_chat)
 app.include_router(router_users)
+app.include_router(router_rabbit)
 
 # редиректим на страницу регистрации
 @app.get("/")

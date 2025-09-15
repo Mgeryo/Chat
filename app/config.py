@@ -16,11 +16,15 @@ class Settings(BaseSettings):
 
     REDIS_HOST: str
     REDIS_PORT: int
-    
-    TG_TOKEN: str
+
+    RABBITMQ_HOST: str
+    RABBITMQ_PORT: int
     
     SECRET_KEY: str
     ALGORITHM: str
+
+    TOKEN: str
+    CHAT_ID: int
 
     model_config = SettingsConfigDict(env_file=".env")
 

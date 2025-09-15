@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_cache.decorator import cache
 
 
-from app.tasks.tasks import send_messages
+
 from app.users.auth import create_access_token
 from app.users.dependencies import get_current_user
 from app.users.models import Users
+from app.tasks.rabbit import add_message_to_queue
 
 router = APIRouter(
     prefix="/chat",
@@ -40,6 +41,7 @@ class ConnectionManager:
         # проверяем флаг - отправка разрешена
         if add_to_db: 
             await self.add_messages_to_database(message)
+            await self.add_messages_to_broker(message)
         for connection in self.active_connections:
             await connection.send_text(message)
 
@@ -54,7 +56,13 @@ class ConnectionManager:
             # выполняем и коммитим строчку, для отправки в бд
             await session.execute(stmt)
             await session.commit()
-            
+
+    @staticmethod
+    # функция добавляющая сообщения в брокер сообщений
+    async def add_messages_to_broker(message: str):
+        await add_message_to_queue(message)
+        
+                    
             
 manager = ConnectionManager()
 
@@ -70,7 +78,7 @@ async def get_last_messages(
     # конвертируем словарик в JSON
     messages_list = [msg[0].as_dict() for msg in messages]
     # возвращаем в JSON формате
-    return messages_list
+    return messages_list[:9]
 
 
 

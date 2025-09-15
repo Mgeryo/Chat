@@ -2,6 +2,24 @@ version: '3.9'
 
 services:
 
+  rabbitmq:
+    image: rabbitmq:3-management # Используем образ с включенным Management Plugin
+    container_name: chat_rabbitmq
+    ports:
+      - "5672:5672"    # Порт для соединений AMQP
+      - "15672:15672"  # Порт для веб-интерфейса 
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest 
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq 
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5     
+      
+
   nginx:
     build:
       context: .
@@ -38,21 +56,36 @@ services:
     depends_on:
       - db
       - redis
-    command: sh -c "alembic upgrade head && gunicorn app.main:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind=0.0.0.0:8000"
-    # ports:
-    #   - 8000:8000
+      - rabbitmq
+    volumes:
+      - .:/chat
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "
+      dockerize -wait tcp://db:5432 -timeout 60s
+      dockerize -wait tcp://redis:6379 -timeout 60s
+      dockerize -wait tcp://rabbitmq:5672 -timeout 60s
+      alembic upgrade head &&
+      gunicorn app.main:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind=0.0.0.0:8000
+      "
 
-  celery:
-    image: chat_celery
+  bot:
+    image: image
     build:
-      context: . # celery это библиотека, у неё нет образа, берём из основного билда
-    container_name: chat_celery
-    command: ["/chat/docker/celery.sh"]
+      context: .
+    container_name: chat_bot
     env_file:
       - .env
     depends_on:
+      - db
       - redis
+      - rabbitmq
+    volumes:
+      - .:/chat
+    command: sh ./docker/start-bot.sh
 
 
 volumes:
   postgresdata:
+  rabbitmq_data:
