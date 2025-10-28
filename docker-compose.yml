@@ -83,7 +83,7 @@ services:
       - rabbitmq
     volumes:
       - .:/chat
-    command: sh ./docker/start-bot.sh
+    command: bash /chat/docker/start-bot.sh
 
 
 volumes:
